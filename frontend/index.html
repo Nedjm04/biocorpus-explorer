@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>BioCorpus Explorer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://api.fontshare.com">
+<link href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@800,700,500&f[]=satoshi@700,500,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --cream:   #fafaf8;
+  --cream-2: #f5f5f0;
+  --cream-3: #eae9e7;
+  --cream-4: #d8d8d0;
+  --white:   #ffffff;
+  --black:   #0a0a0a;
+  --gray:    #737373;
+  --gray-lt: #a3a3a3;
+  --border:  rgba(0,0,0,0.06);
+  --glass:        rgba(255,255,255,0.65);
+  --glass-strong: rgba(255,255,255,0.80);
+  --shadow:       0 8px 40px -8px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.02);
+  --shadow-hover: 0 16px 60px -8px rgba(0,0,0,0.13), 0 0 0 1px rgba(0,0,0,0.03);
+  --shadow-dock:  0 8px 32px -4px rgba(0,0,0,0.12), 0 0 0 1px rgba(255,255,255,0.5) inset;
+  --ff: 'Satoshi', system-ui, sans-serif;
+  --fh: 'Cabinet Grotesk', system-ui, sans-serif;
+  --r-sm: 12px;
+  --r:    20px;
+  --r-lg: 32px;
+  --r-xl: 40px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--cream);color:var(--black);font-family:var(--ff);
+  font-size:15px;min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+/* ── Organic Blob Background ── */
+.blob-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.blob{position:absolute;animation:blobPulse 10s ease-in-out infinite}
+.blob-1{top:-15%;right:-10%;width:50vw;animation-duration:11s}
+.blob-2{bottom:-20%;left:-12%;width:44vw;animation-duration:14s;animation-delay:-5s}
+.blob-3{top:40%;left:60%;width:30vw;animation-duration:9s;animation-delay:-3s;opacity:.4}
+@keyframes blobPulse{
+  0%,100%{transform:scale(1) rotate(0deg);opacity:.55}
+  50%    {transform:scale(1.05) rotate(2deg);opacity:.75}
+}
+
+/* ── Floating Dock ── */
+.dock{position:fixed;top:24px;left:50%;transform:translateX(-50%);
+  z-index:1000;background:var(--glass);backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,0.4);border-radius:9999px;
+  padding:8px 14px;display:flex;align-items:center;gap:2px;
+  box-shadow:var(--shadow-dock);white-space:nowrap}
+.dock-brand{font-family:var(--fh);font-weight:800;font-size:16px;
+  color:var(--black);padding:0 14px 0 6px;letter-spacing:-0.5px}
+.dock-sep{width:1px;height:26px;background:rgba(0,0,0,0.08);margin:0 8px;flex-shrink:0}
+.dock-btn{width:44px;height:44px;border-radius:50%;border:none;background:transparent;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1);color:var(--gray);position:relative}
+.dock-btn svg{width:19px;height:19px;stroke-width:1.8}
+.dock-btn:hover{background:rgba(0,0,0,0.07);transform:translateY(-3px) scale(1.12);color:var(--black)}
+.dock-btn.active{background:var(--black);color:white;transform:none}
+.dock-btn .tip{position:absolute;bottom:-34px;left:50%;transform:translateX(-50%);
+  background:var(--black);color:white;font-size:11px;font-weight:600;
+  padding:4px 9px;border-radius:7px;white-space:nowrap;opacity:0;pointer-events:none;
+  transition:opacity .15s;font-family:var(--ff)}
+.dock-btn:hover .tip{opacity:1}
+.dock-actions{display:flex;gap:6px;align-items:center}
+.btn-dock{padding:8px 18px;border-radius:9999px;border:none;cursor:pointer;
+  font-size:13px;font-weight:600;font-family:var(--ff);
+  transition:all .2s ease;display:inline-flex;align-items:center;gap:6px}
+.btn-dk-primary{background:var(--black);color:white}
+.btn-dk-primary:hover{background:#1a1a1a;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+.btn-dk-ghost{background:transparent;color:var(--gray);
+  border:1px solid rgba(0,0,0,0.12)}
+.btn-dk-ghost:hover{background:rgba(0,0,0,.05);color:var(--black)}
+
+/* ── Main Layout ── */
+.main{padding-top:96px;min-height:100vh;position:relative;z-index:1}
+
+/* ── Views ── */
+.view{display:none}
+.view.active{display:block;
+  animation:viewIn .3s cubic-bezier(0.34,1.2,0.64,1)}
+@keyframes viewIn{
+  from{opacity:0;transform:translateY(12px) scale(.99)}
+  to  {opacity:1;transform:translateY(0) scale(1)}}
+
+/* ── Page Header ── */
+.page-header{padding:40px 48px 28px;position:relative}
+.page-header-eyebrow{font-size:11px;font-weight:700;text-transform:uppercase;
+  letter-spacing:1.5px;color:var(--gray-lt);margin-bottom:10px}
+.page-header-title{font-family:var(--fh);font-size:64px;font-weight:800;
+  letter-spacing:-3px;line-height:.88;color:var(--black)}
+.page-header-sub{font-size:16px;color:var(--gray);margin-top:14px;
+  font-weight:400;max-width:480px}
+.page-header-filters{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+.filter-chip{background:var(--glass-strong);backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,0.5);border-radius:9999px;
+  padding:6px 14px;box-shadow:var(--shadow)}
+.filter-chip select{background:transparent;border:none;color:var(--gray);
+  font-size:13px;font-family:var(--ff);font-weight:600;cursor:pointer;outline:none}
+
+/* ── Content wrapper ── */
+.content{padding:0 48px 56px;position:relative;z-index:1}
+
+/* ── Wave ── */
+.wave{width:100%;overflow:hidden;line-height:0;margin:8px -48px;
+  width:calc(100% + 96px)}
+.wave svg{display:block;width:100%}
+
+/* ── KPIs ── */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.kpi{background:var(--glass-strong);border:1px solid rgba(255,255,255,0.65);
+  border-radius:var(--r-xl);padding:30px 28px;backdrop-filter:blur(24px);
+  -webkit-backdrop-filter:blur(24px);box-shadow:var(--shadow);
+  transition:all .3s cubic-bezier(0.34,1.2,0.64,1);cursor:default;overflow:hidden}
+.kpi:hover{box-shadow:var(--shadow-hover);transform:translateY(-5px) scale(1.015)}
+.kpi-lbl{font-size:11px;font-weight:700;text-transform:uppercase;
+  letter-spacing:1px;color:var(--gray);margin-bottom:14px}
+.kpi-val{font-family:var(--fh);font-size:52px;font-weight:800;
+  line-height:.88;letter-spacing:-2.5px;color:var(--black);margin-bottom:10px}
+.kpi-sub{font-size:13px;color:var(--gray-lt);font-weight:400}
+
+/* ── Chart Grid ── */
+.grid2 {display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.grid21{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px}
+.grid3 {display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+
+/* ── Card ── */
+.card{background:var(--white);border:1px solid rgba(0,0,0,0.05);
+  border-radius:var(--r-xl);padding:24px 28px;box-shadow:var(--shadow);
+  transition:all .25s ease}
+.card:hover{box-shadow:var(--shadow-hover)}
+.card.span2{grid-column:span 2}
+.card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.card-icon{width:44px;height:44px;border-radius:14px;background:var(--cream-2);
+  display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;
+  transition:transform .2s ease}
+.card:hover .card-icon{transform:scale(1.1)}
+.card-title{font-family:var(--fh);font-size:16px;font-weight:700;
+  color:var(--black);letter-spacing:-.3px}
+.badge{font-size:11px;font-family:var(--ff);color:var(--gray);
+  background:var(--cream-2);padding:4px 11px;border-radius:9999px;
+  border:1px solid var(--cream-3);font-weight:600}
+canvas{max-height:240px}
+
+/* ── Section white bg ── */
+.section-white{background:var(--white);padding:2px 0}
+
+/* ── Table Card ── */
+.tcard{background:var(--white);border:1px solid rgba(0,0,0,0.05);
+  border-radius:var(--r-xl);overflow:hidden;margin-bottom:16px;box-shadow:var(--shadow)}
+.tcard-head{padding:22px 28px;display:flex;align-items:center;
+  justify-content:space-between;border-bottom:1px solid var(--cream-3);
+  gap:12px;flex-wrap:wrap}
+.tcard-title{font-family:var(--fh);font-size:20px;font-weight:700;letter-spacing:-.4px}
+.search-row{display:flex;gap:8px}
+.search-inp{background:var(--cream-2);border:1px solid var(--cream-3);
+  color:var(--black);padding:9px 16px;border-radius:9999px;font-size:13px;
+  font-family:var(--ff);width:220px;outline:none;transition:all .2s;font-weight:500}
+.search-inp:focus{border-color:rgba(0,0,0,.2);background:var(--white);
+  box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+.search-inp::placeholder{color:var(--gray-lt)}
+.filter-select{background:var(--cream-2);border:1px solid var(--cream-3);
+  color:var(--gray);padding:8px 14px;border-radius:9999px;font-size:13px;
+  font-family:var(--ff);cursor:pointer;outline:none;font-weight:500}
+table{width:100%;border-collapse:collapse}
+thead th{background:var(--cream);padding:10px 20px;text-align:left;
+  font-size:10px;letter-spacing:1.2px;text-transform:uppercase;
+  color:var(--gray-lt);font-weight:700;border-bottom:1px solid var(--cream-3);
+  white-space:nowrap}
+tbody tr{border-bottom:1px solid rgba(0,0,0,0.03);transition:background .12s}
+tbody tr:hover{background:var(--cream)}
+td{padding:12px 20px;font-size:13px;vertical-align:middle}
+.td-title{max-width:300px}
+.td-title span{display:block;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;font-weight:600;color:var(--black)}
+.td-auth{color:var(--gray);font-size:12px;max-width:160px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-yr{font-family:var(--fh);color:var(--black);font-weight:700;font-size:14px}
+.tag{display:inline-block;padding:4px 11px;border-radius:9999px;
+  font-size:11px;font-weight:700;font-family:var(--ff);white-space:nowrap}
+.tag-src{background:rgba(0,0,0,0.07);color:var(--black)}
+.d0 {background:rgba(99,102,241,.1);  color:#4f46e5}
+.d1 {background:rgba(124,58,237,.1);  color:#6d28d9}
+.d2 {background:rgba(5,150,105,.1);   color:#047857}
+.d3 {background:rgba(217,119,6,.1);   color:#b45309}
+.d4 {background:rgba(220,38,38,.1);   color:#b91c1c}
+.d5 {background:rgba(190,24,93,.1);   color:#9d174d}
+.d6 {background:rgba(8,145,178,.1);   color:#0e7490}
+.d7 {background:rgba(234,88,12,.1);   color:#c2410c}
+.d8 {background:rgba(101,163,13,.1);  color:#4d7c0f}
+.d9 {background:rgba(13,148,136,.1);  color:#0f766e}
+.d10{background:rgba(147,51,234,.1);  color:#7e22ce}
+
+/* ── Pagination ── */
+.pagination{display:flex;gap:4px;justify-content:center;align-items:center;
+  padding:16px;border-top:1px solid var(--cream-3)}
+.page-btn{background:transparent;border:1px solid var(--cream-3);color:var(--gray);
+  padding:6px 12px;border-radius:9999px;cursor:pointer;font-size:13px;
+  font-family:var(--ff);font-weight:600;transition:all .15s;
+  min-width:36px;text-align:center}
+.page-btn:hover{background:var(--cream-2);color:var(--black)}
+.page-btn.active{background:var(--black);color:white;border-color:var(--black)}
+.page-info{font-size:12px;color:var(--gray);padding:0 8px;font-weight:500}
+
+/* ── About ── */
+.about-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.arch-flow-label{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--gray-lt);font-weight:700;margin-bottom:14px}
+.arch-layer{background:var(--cream-2);border:1px solid var(--cream-3);
+  border-radius:16px;padding:14px 18px;margin:4px 0;
+  display:flex;align-items:center;gap:14px;transition:all .22s ease}
+.arch-layer:hover{background:var(--white);border-color:rgba(0,0,0,.1);
+  box-shadow:var(--shadow);transform:translateX(6px)}
+.arch-icon{font-size:20px;flex-shrink:0}
+.arch-label{font-size:14px;font-weight:700;color:var(--black);font-family:var(--fh)}
+.arch-sub{font-size:12px;color:var(--gray);font-weight:400}
+.arch-desc{font-size:11px;color:var(--gray-lt);margin-left:auto;
+  font-weight:600;white-space:nowrap}
+.arch-arrow{text-align:center;color:var(--cream-4);font-size:18px;margin:2px 0}
+.stack-item{display:flex;justify-content:space-between;align-items:center;
+  padding:11px 14px;background:var(--cream-2);border-radius:12px;
+  border:1px solid transparent;transition:all .2s;font-size:13px;font-weight:500}
+.stack-item:hover{border-color:var(--cream-3);background:var(--white)}
+.stack-val{font-size:12px;font-weight:700;color:var(--black)}
+
+/* ── Loader ── */
+.loader{display:flex;align-items:center;justify-content:center;
+  height:140px;color:var(--gray-lt);font-size:13px;font-weight:500;gap:10px}
+.spin{width:20px;height:20px;border:2px solid var(--cream-3);
+  border-top-color:var(--black);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.tr-detail td{padding:10px 20px 16px 48px;background:var(--cream-2);
+  font-size:12px;color:var(--gray);line-height:1.65;border-top:none!important}
+tbody tr.art-row{cursor:pointer}
+tbody tr.art-row:hover .td-title span{color:#4f46e5}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--cream-3);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--cream-4)}
+</style>
+</head>
+<body>
+
+<!-- Organic blob background -->
+<div class="blob-canvas" aria-hidden="true">
+  <svg class="blob blob-1" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+    <path fill="#eae9e7" d="M47.7,-65.9C60.4,-56.3,68.4,-40.9,71.6,-25C74.8,-9.2,73.2,7.1,67.9,22.2C62.6,37.3,53.5,51.2,41.1,61.3C28.7,71.4,13,77.7,-3.3,81.9C-19.6,86.1,-36.7,88.1,-49.7,80.9C-62.7,73.7,-71.6,57.3,-75.5,40.4C-79.4,23.5,-78.4,6.1,-74.6,-10.3C-70.8,-26.7,-64.3,-42.1,-53.4,-52.5C-42.5,-62.9,-27.2,-68.3,-11.5,-71.6C4.2,-74.9,35,-75.5,47.7,-65.9Z" transform="translate(100 100)"/>
+  </svg>
+  <svg class="blob blob-2" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+    <path fill="#f0efed" d="M44.3,-60.6C55.9,-53.3,62.6,-38.2,67.8,-22.4C73,-6.6,76.6,9.8,72.8,24.3C69,38.8,57.8,51.3,44.2,60.1C30.7,68.9,14.9,73.9,-1.5,75.8C-17.8,77.7,-34.6,76.4,-47.3,67.9C-60,59.4,-68.7,43.7,-73.5,27C-78.3,10.3,-79.3,-7.4,-74,-23.1C-68.7,-38.8,-57.1,-52.5,-43.1,-58.8C-29.2,-65.1,-12.9,-64,-0.2,-63.8C12.6,-63.6,32.7,-67.9,44.3,-60.6Z" transform="translate(100 100)"/>
+  </svg>
+  <svg class="blob blob-3" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+    <path fill="#e8e8e0" d="M39.7,-54.5C50.9,-46.2,59.2,-33.5,63.5,-19.4C67.8,-5.3,68,-10.3,63.2,6.4C58.4,23.1,48.7,41.5,35.5,52.8C22.4,64.1,5.9,68.3,-10.2,67.1C-26.3,65.9,-42,59.3,-52.4,47.8C-62.8,36.3,-67.9,19.9,-68.9,3.1C-69.9,-13.6,-66.8,-30.6,-57,-42.7C-47.2,-54.8,-30.7,-62,-15.1,-65.5C0.5,-69,28.6,-62.8,39.7,-54.5Z" transform="translate(100 100)"/>
+  </svg>
+</div>
+
+<!-- Floating Navigation Dock -->
+<nav class="dock">
+  <span class="dock-brand">BioCorpus</span>
+  <div class="dock-sep"></div>
+
+  <button class="dock-btn active" onclick="showView('dashboard',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+      <rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>
+    </svg>
+    <span class="tip">Vue globale</span>
+  </button>
+
+  <button class="dock-btn" onclick="showView('years',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2"/>
+      <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
+      <line x1="3" y1="10" x2="21" y2="10"/>
+    </svg>
+    <span class="tip">Par année</span>
+  </button>
+
+  <button class="dock-btn" onclick="showView('domains',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>
+    </svg>
+    <span class="tip">Par domaine</span>
+  </button>
+
+  <button class="dock-btn" onclick="showView('articles',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+      <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+    </svg>
+    <span class="tip">Articles</span>
+  </button>
+
+  <button class="dock-btn" onclick="showView('about',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+      <polyline points="2 17 12 22 22 17"/>
+      <polyline points="2 12 12 17 22 12"/>
+    </svg>
+    <span class="tip">Architecture</span>
+  </button>
+
+  <div class="dock-sep"></div>
+  <div class="dock-actions">
+    <button class="btn-dock btn-dk-ghost" onclick="exportCSV()">↓ Export</button>
+    <button class="btn-dock btn-dk-primary" id="refreshBtn" onclick="refreshData()">↻ Actualiser</button>
+  </div>
+</nav>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- DASHBOARD -->
+  <div id="view-dashboard" class="view active">
+    <div class="page-header">
+      <div class="page-header-eyebrow">Tableau de bord</div>
+      <div class="page-header-title">Vue Globale</div>
+      <div class="page-header-sub">Explorez votre corpus biomédical en temps réel.</div>
+    </div>
+    <div class="content">
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-lbl">Total Articles</div>
+          <div class="kpi-val" id="kTot">—</div><div class="kpi-sub" id="kSrc">—</div></div>
+        <div class="kpi"><div class="kpi-lbl">Domaines</div>
+          <div class="kpi-val" id="kDom">—</div><div class="kpi-sub">spécialités couvertes</div></div>
+        <div class="kpi"><div class="kpi-lbl">Période</div>
+          <div class="kpi-val" id="kYr" style="font-size:34px;letter-spacing:-1px">—</div>
+          <div class="kpi-sub">années indexées</div></div>
+        <div class="kpi"><div class="kpi-lbl">Sources</div>
+          <div class="kpi-val" id="kSrcN">—</div><div class="kpi-sub">bases bibliographiques</div></div>
+      </div>
+
+      <!-- Wave to white section -->
+      <div class="wave">
+        <svg viewBox="0 0 1440 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M0,60 C240,0 480,60 720,30 C960,0 1200,60 1440,30 L1440,60 L0,60 Z" fill="white"/>
+        </svg>
+      </div>
+
+      <div style="background:white;border-radius:var(--r-xl);padding:24px;
+        box-shadow:var(--shadow);margin-bottom:16px">
+        <div class="grid2" style="margin-bottom:0">
+          <div class="card" style="border-radius:24px">
+            <div class="card-head">
+              <div>
+                <div class="card-icon">📈</div>
+                <div class="card-title">Publications par année</div>
+              </div>
+              <span class="badge" id="badgeYear">—</span>
+            </div>
+            <canvas id="chartYear"></canvas>
+          </div>
+          <div class="card" style="border-radius:24px">
+            <div class="card-head">
+              <div>
+                <div class="card-icon">🧬</div>
+                <div class="card-title">Répartition par domaine</div>
+              </div>
+              <span class="badge">Top 12</span>
+            </div>
+            <canvas id="chartDomain"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid21">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-icon">📚</div>
+              <div class="card-title">Croissance cumulative du corpus</div>
+            </div>
+            <span class="badge">Cumulé</span>
+          </div>
+          <canvas id="chartGrowth"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-icon">🏛️</div>
+              <div class="card-title">Top journaux</div>
+            </div>
+            <span class="badge">Top 8</span>
+          </div>
+          <canvas id="chartJournal"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- YEARS -->
+  <div id="view-years" class="view">
+    <div class="page-header">
+      <div class="page-header-eyebrow">Analyse temporelle</div>
+      <div class="page-header-title">Par Année</div>
+      <div class="page-header-sub">Distribution des publications dans le temps.</div>
+    </div>
+    <div class="content">
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-lbl">Année la plus active</div>
+          <div class="kpi-val" id="yBestYr">—</div><div class="kpi-sub" id="yBestCt">articles</div></div>
+        <div class="kpi"><div class="kpi-lbl">Moyenne / an</div>
+          <div class="kpi-val" id="yAvg">—</div><div class="kpi-sub">articles/année</div></div>
+        <div class="kpi"><div class="kpi-lbl">Première publication</div>
+          <div class="kpi-val" id="yFirst">—</div><div class="kpi-sub">dans le corpus</div></div>
+        <div class="kpi"><div class="kpi-lbl">Dernière publication</div>
+          <div class="kpi-val" id="yLast">—</div><div class="kpi-sub">dans le corpus</div></div>
+      </div>
+      <div class="card span2">
+        <div class="card-head">
+          <div>
+            <div class="card-icon">📅</div>
+            <div class="card-title">Distribution annuelle complète</div>
+          </div>
+        </div>
+        <canvas id="chartYear2" style="max-height:320px"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- DOMAINS -->
+  <div id="view-domains" class="view">
+    <div class="page-header">
+      <div class="page-header-eyebrow">Analyse thématique</div>
+      <div class="page-header-title">Par Domaine</div>
+      <div class="page-header-sub">Répartition des articles par spécialité médicale.</div>
+    </div>
+    <div class="content">
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-lbl">Domaine leader</div>
+          <div class="kpi-val" id="dLead" style="font-size:24px;letter-spacing:-.5px;line-height:1.1">—</div>
+          <div class="kpi-sub" id="dLeadCt">articles</div></div>
+        <div class="kpi"><div class="kpi-lbl">Nb domaines</div>
+          <div class="kpi-val" id="dCount">—</div><div class="kpi-sub">spécialisations</div></div>
+        <div class="kpi"><div class="kpi-lbl">Moy. par domaine</div>
+          <div class="kpi-val" id="dAvg">—</div><div class="kpi-sub">articles</div></div>
+        <div class="kpi"><div class="kpi-lbl">Part du top 3</div>
+          <div class="kpi-val" id="dTop3" style="font-size:36px">—</div>
+          <div class="kpi-sub">% du corpus</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-icon">🍩</div>
+              <div class="card-title">Vue polaire par domaine</div>
+            </div>
+          </div>
+          <canvas id="chartDomainPolar"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-icon">📊</div>
+              <div class="card-title">Histogramme des domaines</div>
+            </div>
+          </div>
+          <canvas id="chartDomainBar"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ARTICLES -->
+  <div id="view-articles" class="view">
+    <div class="page-header">
+      <div class="page-header-eyebrow">Corpus complet</div>
+      <div class="page-header-title">Articles</div>
+      <div class="page-header-sub">Parcourez et filtrez l'ensemble du corpus biomédical.</div>
+    </div>
+    <div class="content">
+      <div class="tcard">
+        <div class="tcard-head">
+          <span class="tcard-title">Corpus d'articles biomédicaux</span>
+          <div class="search-row">
+            <input class="search-inp" id="searchQ" placeholder="Titre, auteur, mots-clés…"
+              oninput="debSearch()"/>
+            <select class="filter-select" id="tDomain" onchange="loadArticles(1)">
+              <option value="">Tous domaines</option></select>
+            <select class="filter-select" id="tYear" onchange="loadArticles(1)">
+              <option value="">Toutes années</option></select>
+          </div>
+        </div>
+        <div id="tableWrap">
+          <div class="loader"><div class="spin"></div>Chargement…</div>
+        </div>
+        <div id="paginationWrap" class="pagination"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABOUT -->
+  <div id="view-about" class="view">
+    <div class="page-header">
+      <div class="page-header-eyebrow">Projet EIDM 2025</div>
+      <div class="page-header-title">Architecture</div>
+      <div class="page-header-sub">Pipeline Big Data déployé sur le cloud.</div>
+    </div>
+    <div class="content">
+      <div class="about-grid">
+        <div class="card" style="grid-column:1/-1">
+          <div class="arch-flow-label">Collecte → Stockage → Traitement → Présentation</div>
+          <div class="arch-layer">
+            <span class="arch-icon">🌐</span>
+            <div><div class="arch-label">Sources ouvertes</div>
+              <div class="arch-sub">PubMed · PubMed Central · Semantic Scholar</div></div>
+            <span class="arch-desc">APIs REST</span>
+          </div>
+          <div class="arch-arrow">↓</div>
+          <div class="arch-layer">
+            <span class="arch-icon">🐍</span>
+            <div><div class="arch-label">Collecteur Python</div>
+              <div class="arch-sub">collect_data.py · Upsert + déduplication</div></div>
+            <span class="arch-desc">Entrez / eFetch XML</span>
+          </div>
+          <div class="arch-arrow">↓</div>
+          <div class="arch-layer">
+            <span class="arch-icon">🍃</span>
+            <div><div class="arch-label">MongoDB 7.0</div>
+              <div class="arch-sub">Collection articles · Index texte + domaine/année</div></div>
+            <span class="arch-desc">NoSQL Document</span>
+          </div>
+          <div class="arch-arrow">↓</div>
+          <div class="arch-layer">
+            <span class="arch-icon">🔥</span>
+            <div><div class="arch-label">Backend Flask</div>
+              <div class="arch-sub">REST API · /api/stats/* · Agrégation MongoDB</div></div>
+            <span class="arch-desc">Python 3.11 · Gunicorn</span>
+          </div>
+          <div class="arch-arrow">↓</div>
+          <div class="arch-layer">
+            <span class="arch-icon">📊</span>
+            <div><div class="arch-label">Dashboard Frontend</div>
+              <div class="arch-sub">HTML/CSS/JS · Chart.js · Nginx</div></div>
+            <span class="arch-desc">Navigateur</span>
+          </div>
+          <div class="arch-arrow">↓</div>
+          <div class="arch-layer">
+            <span class="arch-icon">☁️</span>
+            <div><div class="arch-label">Cloud Public (AWS / GCP / Render)</div>
+              <div class="arch-sub">Docker Compose · MongoDB Atlas optionnel</div></div>
+            <span class="arch-desc">Conteneurisé</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-icon">🗄️</div>
+              <div class="card-title">Schéma document MongoDB</div>
+            </div>
+          </div>
+          <pre style="font-family:'JetBrains Mono',monospace;font-size:12px;
+            color:var(--gray);line-height:1.9;overflow-x:auto;
+            background:var(--cream-2);padding:18px;border-radius:16px;
+            border:1px solid var(--cream-3)">{
+  "pmid":         "12345678",
+  "title":        "Deep learning for cancer…",
+  "authors":      ["Martin A", "Dupont B"],
+  "doi":          "10.1016/j.cell.2024.01.001",
+  "journal":      "Nature Medicine",
+  "year":         2024,
+  "source":       "PubMed",
+  "domain":       "Oncologie",
+  "collected_at": "2025-05-18T10:00:00Z"
+}</pre>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-icon">⚙️</div>
+              <div class="card-title">Stack technique</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <div class="stack-item"><span>Base de données</span><span class="stack-val">MongoDB 7.0</span></div>
+            <div class="stack-item"><span>Backend</span><span class="stack-val">Flask 3.0 + Gunicorn</span></div>
+            <div class="stack-item"><span>Frontend</span><span class="stack-val">HTML5 + Chart.js 4.4</span></div>
+            <div class="stack-item"><span>Conteneurisation</span><span class="stack-val">Docker + Compose</span></div>
+            <div class="stack-item"><span>Reverse proxy</span><span class="stack-val">Nginx 1.25</span></div>
+            <div class="stack-item"><span>Sources données</span><span class="stack-val">PubMed · S2 · PMC</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ── Config ──
+const USE_REAL_API = window.location.protocol !== 'file:'
+  ? null
+  : 'https://biocorpus-backend.onrender.com/api';
+
+// ── Animated counter ──
+function animateNum(el, target) {
+  if (!el) return;
+  if (typeof target !== 'number' || isNaN(target)) { el.textContent = target ?? '—'; return; }
+  const dur = 700, t0 = performance.now();
+  const tick = now => {
+    const p = Math.min((now - t0) / dur, 1);
+    el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))).toLocaleString('fr');
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+// ── Demo data ──
+const DOMAINS_LIST = ["Oncologie","Cardiologie","Neurologie","Infectiologie",
+  "Génomique","Pharmacologie","Immunologie","Bioinformatique","Diabétologie","Radiologie","Autre"];
+const JOURNALS = ["Nature Medicine","The Lancet","NEJM","JAMA","BMJ",
+  "Cell","Science","PLOS Medicine","Bioinformatics","Genome Research"];
+const SOURCES = ["PubMed","SemanticScholar","PMC"];
+
+function rng(s){let x=Math.sin(s)*10000;return x-Math.floor(x)}
+function genArticles(){
+  const arts=[];
+  for(let i=1;i<=500;i++){
+    const yr=2010+Math.floor(rng(i*7)*15);
+    const dom=DOMAINS_LIST[Math.floor(rng(i*3)*DOMAINS_LIST.length)];
+    arts.push({
+      pmid:`SEED${String(i).padStart(5,'0')}`,
+      title:`Study on ${dom.toLowerCase()}: advances and challenges – report ${i}`,
+      authors:[`Martin A`,`Dupont B`].slice(0,1+Math.floor(rng(i)*2)),
+      abstract:`This study investigates ${dom.toLowerCase()} through systematic review and meta-analysis of ${50+Math.floor(rng(i*17)*200)} cohorts. Results highlight significant correlations between biomarkers and clinical outcomes, suggesting new therapeutic avenues for translational research.`,
+      doi:`10.1000/seed.${String(i).padStart(5,'0')}`,
+      journal:JOURNALS[Math.floor(rng(i*11)*JOURNALS.length)],
+      year:yr,source:SOURCES[Math.floor(rng(i*5)*SOURCES.length)],domain:dom
+    });
+  }
+  return arts;
+}
+const DEMO_ARTICLES = genArticles();
+
+function demoOverview(){
+  const yrs=DEMO_ARTICLES.map(a=>a.year).filter(Boolean);
+  const srcMap={};
+  DEMO_ARTICLES.forEach(a=>{srcMap[a.source]=(srcMap[a.source]||0)+1});
+  return{total_articles:500,total_domains:DOMAINS_LIST.length-1,
+    year_min:Math.min(...yrs),year_max:Math.max(...yrs),
+    sources:Object.entries(srcMap).map(([s,c])=>({source:s,count:c}))};
+}
+function demoByYear(){
+  const m={};
+  DEMO_ARTICLES.forEach(a=>{if(a.year)m[a.year]=(m[a.year]||0)+1});
+  return Object.entries(m).map(([y,c])=>({year:+y,count:c})).sort((a,b)=>a.year-b.year);
+}
+function demoByDomain(){
+  const m={};
+  DEMO_ARTICLES.forEach(a=>{if(a.domain)m[a.domain]=(m[a.domain]||0)+1});
+  return Object.entries(m).map(([d,c])=>({domain:d,count:c}))
+    .sort((a,b)=>b.count-a.count).slice(0,12);
+}
+function demoByJournal(){
+  const m={};
+  DEMO_ARTICLES.forEach(a=>{if(a.journal)m[a.journal]=(m[a.journal]||0)+1});
+  return Object.entries(m).map(([j,c])=>({journal:j,count:c}))
+    .sort((a,b)=>b.count-a.count).slice(0,8);
+}
+function demoGrowth(){
+  const byY=demoByYear();let cum=0;
+  return byY.map(d=>{cum+=d.count;return{year:d.year,new:d.count,cumulative:cum}});
+}
+function demoArticles(page,limit,domain,year,q){
+  let arts=[...DEMO_ARTICLES];
+  if(domain) arts=arts.filter(a=>a.domain===domain);
+  if(year)   arts=arts.filter(a=>a.year===+year);
+  if(q){const ql=q.toLowerCase();arts=arts.filter(a=>
+    a.title.toLowerCase().includes(ql)||(a.authors||[]).join(' ').toLowerCase().includes(ql))}
+  const total=arts.length;
+  return{total,page,pages:Math.ceil(total/limit),
+    articles:arts.sort((a,b)=>b.year-a.year).slice((page-1)*limit,page*limit)};
+}
+
+// ── Demo fallback ──
+function getDemoData(path, params) {
+  if (path === '/stats/overview')   return demoOverview();
+  if (path === '/stats/by_year')    return demoByYear();
+  if (path === '/stats/by_domain')  return demoByDomain();
+  if (path === '/stats/by_journal') return demoByJournal();
+  if (path === '/stats/growth')     return demoGrowth();
+  if (path === '/domains')          return [...DOMAINS_LIST];
+  if (path === '/years')            return [...new Set(DEMO_ARTICLES.map(a=>a.year))].filter(Boolean).sort((a,b)=>b-a);
+  if (path === '/articles')         return demoArticles(+params.page||1,+params.limit||20,params.domain,params.year,params.q);
+  return null;
+}
+
+// ── API avec fallback démo ──
+async function apiFetch(path, params={}) {
+  if (USE_REAL_API) {
+    try {
+      const qs = new URLSearchParams();
+      Object.entries(params).forEach(([k,v]) => { if (v !== '' && v != null) qs.set(k, v); });
+      const qstr = qs.toString();
+      const url = '/api' + path + (qstr ? '?' + qstr : '');
+      const r = await fetch(url);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const data = await r.json();
+      if (data !== null && data !== undefined) return data;
+    } catch(e) {
+      console.warn('[BioCorpus] API indisponible → données démo', e.message);
+    }
+  }
+  return getDemoData(path, params);
+}
+
+// ── Charts (light theme) ──
+const charts={};
+const PALETTE=['#0a0a0a','#6366f1','#059669','#d97706','#dc2626',
+  '#0891b2','#be185d','#7c3aed','#65a30d','#0d9488','#9333ea','#2563eb'];
+
+const BASE_OPTS={
+  responsive:true,maintainAspectRatio:true,
+  plugins:{
+    legend:{labels:{color:'#737373',font:{family:'Satoshi',size:11},boxWidth:10,padding:12}},
+    tooltip:{backgroundColor:'#0a0a0a',borderWidth:0,
+      titleColor:'#ffffff',bodyColor:'rgba(255,255,255,0.65)',
+      padding:12,cornerRadius:10,
+      titleFont:{family:'Cabinet Grotesk',size:13,weight:'700'},
+      bodyFont:{family:'Satoshi',size:12}}
+  },
+  scales:{
+    x:{ticks:{color:'#a3a3a3',font:{family:'Satoshi',size:11}},
+      grid:{color:'rgba(0,0,0,0.04)'},border:{color:'rgba(0,0,0,0.06)'}},
+    y:{ticks:{color:'#a3a3a3',font:{family:'Satoshi',size:11}},
+      grid:{color:'rgba(0,0,0,0.04)'},border:{color:'rgba(0,0,0,0.06)'}}
+  }
+};
+
+function mkChart(id,type,data,extraOpts={}){
+  if(charts[id]) charts[id].destroy();
+  const ctx=document.getElementById(id);
+  if(!ctx) return;
+  charts[id]=new Chart(ctx,{type,data,options:{...BASE_OPTS,...extraOpts}});
+}
+
+function renderYearChart(data,id='chartYear'){
+  mkChart(id,'bar',{
+    labels:data.map(d=>d.year),
+    datasets:[{label:'Articles',data:data.map(d=>d.count),
+      backgroundColor:'rgba(10,10,10,0.08)',borderColor:'#0a0a0a',
+      borderWidth:2,borderRadius:6,hoverBackgroundColor:'rgba(10,10,10,0.15)'}]
+  },{plugins:{...BASE_OPTS.plugins,legend:{display:false}}});
+  const el=document.getElementById('badgeYear');
+  if(el) el.textContent=`${data.length} années`;
+}
+
+function renderDomainChart(data){
+  mkChart('chartDomain','doughnut',{
+    labels:data.map(d=>d.domain),
+    datasets:[{data:data.map(d=>d.count),
+      backgroundColor:PALETTE.map(c=>c+'22'),
+      borderColor:PALETTE,borderWidth:2,hoverOffset:10}]
+  },{
+    plugins:{legend:{display:true,position:'right',
+      labels:{color:'#737373',font:{family:'Satoshi',size:10},boxWidth:8,padding:6}}},
+    scales:{}
+  });
+}
+
+function renderGrowthChart(data){
+  mkChart('chartGrowth','line',{
+    labels:data.map(d=>d.year),
+    datasets:[
+      {label:'Cumulé',data:data.map(d=>d.cumulative),borderColor:'#0a0a0a',
+        backgroundColor:'rgba(10,10,10,0.05)',tension:.4,fill:true,pointRadius:2,borderWidth:2},
+      {label:'Nouveaux',data:data.map(d=>d.new),borderColor:'#6366f1',
+        backgroundColor:'rgba(99,102,241,0.05)',tension:.4,fill:false,pointRadius:2,borderWidth:2}
+    ]
+  });
+}
+
+function renderJournalChart(data){
+  mkChart('chartJournal','bar',{
+    labels:data.map(d=>d.journal.length>16?d.journal.slice(0,16)+'…':d.journal),
+    datasets:[{label:'Articles',data:data.map(d=>d.count),
+      backgroundColor:PALETTE.map(c=>c+'20'),borderColor:PALETTE,
+      borderWidth:2,borderRadius:4}]
+  },{
+    indexAxis:'y',
+    plugins:{...BASE_OPTS.plugins,legend:{display:false}}
+  });
+}
+
+function renderDomainPolar(data){
+  mkChart('chartDomainPolar','polarArea',{
+    labels:data.map(d=>d.domain),
+    datasets:[{data:data.map(d=>d.count),
+      backgroundColor:PALETTE.map(c=>c+'25'),borderColor:PALETTE,borderWidth:1.5}]
+  },{
+    plugins:{legend:{display:true,position:'right',
+      labels:{color:'#737373',font:{family:'Satoshi',size:9},boxWidth:8,padding:4}}},
+    scales:{r:{ticks:{color:'#a3a3a3',font:{family:'Satoshi',size:9}},
+      grid:{color:'rgba(0,0,0,0.05)'},pointLabels:{display:false}}}
+  });
+}
+
+function renderDomainBar(data){
+  mkChart('chartDomainBar','bar',{
+    labels:data.map(d=>d.domain),
+    datasets:[{label:'Articles',data:data.map(d=>d.count),
+      backgroundColor:PALETTE.map(c=>c+'22'),borderColor:PALETTE,
+      borderWidth:2,borderRadius:4}]
+  },{plugins:{...BASE_OPTS.plugins,legend:{display:false}}});
+}
+
+// ── Table ──
+function domainClass(d){let h=5381;for(const c of(d||''))h=(h*33^c.charCodeAt(0))>>>0;return 'd'+(h%11);}
+
+let currentPage=1, searchTimer=null, _artData=[];
+function esc(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML;}
+function debSearch(){clearTimeout(searchTimer);searchTimer=setTimeout(()=>loadArticles(1),400)}
+
+async function loadArticles(page=1){
+  currentPage=page;
+  const domain=document.getElementById('tDomain')?.value||'';
+  const year  =document.getElementById('tYear')?.value||'';
+  const q     =document.getElementById('searchQ')?.value||'';
+  document.getElementById('tableWrap').innerHTML=
+    '<div class="loader"><div class="spin"></div>Chargement…</div>';
+  const data=await apiFetch('/articles',{page,limit:15,domain,year,q});
+  renderTable(data);
+}
+
+function renderTable(data){
+  const arts=data.articles||[];
+  _artData=arts;
+  if(!arts.length){
+    document.getElementById('tableWrap').innerHTML=
+      '<div class="loader">Aucun article trouvé.</div>';
+    document.getElementById('paginationWrap').innerHTML='';
+    return;
+  }
+  const rows=arts.map((a,i)=>{
+    const authStr=(a.authors||[]).slice(0,2).join(', ')+((a.authors||[]).length>2?' et al.':'');
+    const doiLink=a.doi
+      ?`<a href="https://doi.org/${esc(a.doi)}" target="_blank" onclick="event.stopPropagation()"
+          style="color:#4f46e5;text-decoration:none;font-weight:600;font-size:11px">${esc(a.doi.length>22?a.doi.slice(0,22)+'…':a.doi)}</a>`
+      :'—';
+    const indicator=a.abstract?`<span style="font-size:10px;color:var(--gray-lt);margin-left:4px">▸</span>`:'';
+    return `<tr class="art-row" onclick="toggleAbstract(this,${i})">
+      <td class="td-title"><span title="${esc(a.title)}">${esc(a.title)}</span>${indicator}</td>
+      <td class="td-auth">${esc(authStr)}</td>
+      <td style="font-size:12px;color:var(--gray);max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.journal||'—')}</td>
+      <td class="td-yr">${a.year||'—'}</td>
+      <td><span class="tag ${domainClass(a.domain)}">${esc(a.domain||'—')}</span>
+        <br><span class="tag tag-src" style="margin-top:3px;display:inline-block">${esc(a.source||'—')}</span></td>
+      <td>${doiLink}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('tableWrap').innerHTML=`
+    <table><thead><tr>
+      <th>Titre</th><th>Auteurs</th><th>Journal</th><th>Année</th>
+      <th>Domaine</th><th>DOI</th>
+    </tr></thead><tbody>${rows}</tbody></table>`;
+  renderPagination(data);
+}
+
+function toggleAbstract(row, idx){
+  const next=row.nextElementSibling;
+  if(next&&next.classList.contains('tr-detail')){next.remove();return;}
+  const a=_artData[idx];
+  if(!a) return;
+  const tr=document.createElement('tr');
+  tr.className='tr-detail';
+  const td=document.createElement('td');
+  td.colSpan=6;
+  if(a.journal){const b=document.createElement('strong');b.textContent=a.journal;td.appendChild(b);td.appendChild(document.createTextNode(' · '));}
+  if(a.abstract){td.appendChild(document.createTextNode(a.abstract));}
+  else{const em=document.createElement('em');em.style.color='var(--gray-lt)';em.textContent='Résumé non disponible.';td.appendChild(em);}
+  tr.appendChild(td);
+  row.insertAdjacentElement('afterend',tr);
+}
+
+function renderPagination(data){
+  const wrap=document.getElementById('paginationWrap');
+  if(data.pages<=1){wrap.innerHTML='';return;}
+  let html=`<span class="page-info">${data.total} articles · p.${data.page}/${data.pages}</span>`;
+  if(data.page>1) html+=`<button class="page-btn" onclick="loadArticles(${data.page-1})">←</button>`;
+  const s=Math.max(1,data.page-2),e=Math.min(data.pages,data.page+2);
+  for(let i=s;i<=e;i++)
+    html+=`<button class="page-btn${i===data.page?' active':''}" onclick="loadArticles(${i})">${i}</button>`;
+  if(data.page<data.pages) html+=`<button class="page-btn" onclick="loadArticles(${data.page+1})">→</button>`;
+  wrap.innerHTML=html;
+}
+
+// ── Filters ──
+async function populateFilters() {
+  try {
+    const [domains, years] = await Promise.all([apiFetch('/domains'), apiFetch('/years')]);
+    const safeAdd = (id, values) => {
+      const el = $id(id);
+      if (!el || !Array.isArray(values)) return;
+      values.forEach(v => {
+        const o = document.createElement('option');
+        o.value = v; o.textContent = v;
+        el.appendChild(o);
+      });
+    };
+    safeAdd('tDomain', domains);
+    safeAdd('tYear', years);
+  } catch(err) {
+    console.error('[BioCorpus] populateFilters:', err);
+  }
+}
+
+// ── Views ──
+function showView(name, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.dock-btn').forEach(b => b.classList.remove('active'));
+  const view = document.getElementById('view-' + name);
+  if (view) view.classList.add('active');
+  if (btn) btn.classList.add('active');
+  // Toujours recharger les données à chaque changement de vue
+  if (name === 'dashboard') loadDashboard();
+  else if (name === 'articles') loadArticles(1);
+  else if (name === 'years')    loadYearsView();
+  else if (name === 'domains')  loadDomainsView();
+}
+
+// ── Helpers ──
+function $id(id) { return document.getElementById(id); }
+function setText(id, val) { const el=$id(id); if(el) el.textContent = val ?? '—'; }
+
+// ── Data loaders ──
+async function loadDashboard() {
+  try {
+    const [ov,byY,byD,byJ,grow] = await Promise.all([
+      apiFetch('/stats/overview'), apiFetch('/stats/by_year'),
+      apiFetch('/stats/by_domain'), apiFetch('/stats/by_journal'),
+      apiFetch('/stats/growth')
+    ]);
+    if (ov) {
+      animateNum($id('kTot'), ov.total_articles);
+      setText('kSrc', (ov.sources||[]).map(s=>`${s.source} (${s.count})`).join(' · '));
+      animateNum($id('kDom'), ov.total_domains);
+      setText('kYr', `${ov.year_min}–${ov.year_max}`);
+      animateNum($id('kSrcN'), (ov.sources||[]).length);
+    }
+    if (byY && byY.length) renderYearChart(byY);
+    if (byD && byD.length) renderDomainChart(byD);
+    if (grow && grow.length) renderGrowthChart(grow);
+    if (byJ && byJ.length) renderJournalChart(byJ);
+  } catch(err) {
+    console.error('[BioCorpus] loadDashboard:', err);
+  }
+}
+
+async function loadYearsView() {
+  try {
+    const data = await apiFetch('/stats/by_year');
+    if (!data || !data.length) return;
+    renderYearChart(data, 'chartYear2');
+    const best = data.reduce((a,b) => b.count>a.count ? b : a);
+    const avg  = Math.round(data.reduce((s,d) => s+d.count, 0) / data.length);
+    setText('yBestYr', best.year);
+    setText('yBestCt', `${best.count} articles`);
+    animateNum($id('yAvg'), avg);
+    setText('yFirst', data[0].year);
+    setText('yLast',  data[data.length-1].year);
+  } catch(err) { console.error('[BioCorpus] loadYearsView:', err); }
+}
+
+async function loadDomainsView() {
+  try {
+    const data = await apiFetch('/stats/by_domain');
+    if (!data || !data.length) return;
+    renderDomainPolar(data);
+    renderDomainBar(data);
+    const total = data.reduce((s,d) => s+d.count, 0);
+    const top3  = data.slice(0,3).reduce((s,d) => s+d.count, 0);
+    setText('dLead',   data[0].domain);
+    setText('dLeadCt', `${data[0].count} articles`);
+    animateNum($id('dCount'), data.length);
+    animateNum($id('dAvg'),   Math.round(total/data.length));
+    setText('dTop3', `${Math.round(top3/total*100)}%`);
+  } catch(err) { console.error('[BioCorpus] loadDomainsView:', err); }
+}
+
+// ── Export ──
+async function exportCSV(){
+  const data=await apiFetch('/articles',{page:1,limit:9999});
+  const arts=data.articles||[];
+  const header='pmid,title,authors,year,journal,domain,source,doi\n';
+  const rows=arts.map(a=>[
+    a.pmid||'',`"${(a.title||'').replace(/"/g,'""')}"`,
+    `"${(a.authors||[]).join('; ')}"`,a.year||'',
+    `"${a.journal||''}"`,a.domain||'',a.source||'',a.doi||''
+  ].join(',')).join('\n');
+  const blob=new Blob(['﻿'+header+rows],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='biocorpus_export.csv';a.click();
+}
+
+async function refreshData(){
+  const btn=document.getElementById('refreshBtn');
+  btn.textContent='⟳ Chargement…';btn.disabled=true;
+  const name=(document.querySelector('.view.active')?.id||'view-dashboard').replace('view-','');
+  if(name==='dashboard')      await loadDashboard();
+  else if(name==='articles')  await loadArticles(currentPage);
+  else if(name==='years')     await loadYearsView();
+  else if(name==='domains')   await loadDomainsView();
+  btn.textContent='↻ Actualiser';btn.disabled=false;
+}
+
+// ── Init ──
+async function init() {
+  await populateFilters();
+  await loadDashboard();
+}
+init().catch(err => console.error('[BioCorpus] Init failed:', err));
+</script>
+</body>
+</html>
